@@ -1,0 +1,147 @@
+{
+const KATS=["Bier","Wein","Kurze","Ohne","Essen","Sonstiges"];
+const DEF=[["Hofmann Export",300,"Bier",87],["Hofmann Pils",300,"Bier",94],["Alkoholfrei 0,5",300,"Bier",107],["Wein weiß",500,"Wein",140],["Wein rot",500,"Wein",131],["Wein spezial",600,"Wein",250],["Weinschorle",400,"Wein",160],["Sekt auf Eis",500,"Wein",186],["Helmut Roter Wermut",500,"Kurze",200],["Berta Grappa Monpra",300,"Kurze",103],["Freimeister Wodka",300,"Kurze",72],["Limonade",250,"Ohne",95],["Weißer Tee",200,"Ohne",30],["Tee Aufguss",150,"Ohne",0],["Espresso",100,"Ohne",15],["Espresso doppelt",200,"Ohne",30],["Wasser",100,"Ohne",19],["Suppe",400,"Essen",0],["Suppe Nachschlag",200,"Essen",0],["Erdnüsse",150,"Essen",0]].map(([n,p,k,ek])=>({n,p,k,ek}));
+const $=id=>document.getElementById(id);
+const eur=c=>(c/100).toFixed(2).replace(".",",");
+const cents=s=>{const v=parseFloat(String(s||"").replace(",","."));return isFinite(v)?Math.round(v*100):0};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();d.setHours(d.getHours()-6);return d.toISOString().slice(0,10)};
+const dfmt=s=>s.split("-").reverse().join(".");
+let karte=DEF, buch=[], abende={}, bon=[], db=null, armed=null, edRows=[];
+$("tag").value=today();
+
+/* Speicher: claude-db, sonst lokal auf diesem Gerät */
+const idb=(()=>{let p;const open=()=>p||(p=new Promise((r,j)=>{const q=indexedDB.open("bb",1);q.onupgradeneeded=()=>q.result.createObjectStore("kv");q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)}));
+ return{set:(k,v)=>open().then(d=>new Promise(r=>{const t=d.transaction("kv","readwrite");t.objectStore("kv").put(v,k);t.oncomplete=r;t.onerror=r})).catch(()=>{}),
+  get:k=>open().then(d=>new Promise(r=>{const q=d.transaction("kv").objectStore("kv").get(k);q.onsuccess=()=>r(q.result);q.onerror=()=>r(undefined)})).catch(()=>undefined)}})();
+const local={get(k,d){try{return JSON.parse(localStorage.getItem("bb_"+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem("bb_"+k,JSON.stringify(v))}catch(e){}idb.set(k,v);if(k!=="sync")planSync()}};
+const store={
+ async addBuchung(b){if(db)return db.collection("buchungen").doc(b.id).set(b);buch.push(b);local.set("buch",buch);render()},
+ async delBuchung(id){if(db)return db.doc("buchungen/"+id).delete();buch=buch.filter(b=>b.id!==id);local.set("buch",buch);render()},
+ async setAbend(t,o){if(db)return db.doc("abende/"+t).set(o);abende[t]=o;local.set("abende",abende);renderAbr()},
+ async setKarte(p){if(db)return db.doc("einstellungen/karte").set({produkte:p});karte=p;local.set("karte",p);render()}
+};
+function warn(t){$("warn").hidden=!t;$("warn").textContent=t||""}
+
+/* Ansichten */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("nav button").forEach(x=>x.setAttribute("aria-current",x===b));
+ document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
+ if(b.dataset.v==="karte")loadEd();if(b.dataset.v==="abr")renderAbr();});
+
+/* Kasse */
+function renderProds(){
+ const cnt={};bon.forEach(x=>cnt[x.n]=(cnt[x.n]||0)+x.q);
+ $("prods").innerHTML=KATS.map(k=>{const ps=karte.map((p,i)=>[p,i]).filter(([p])=>p.k===k);if(!ps.length)return"";
+  return`<h3>${esc((k==="Kurze"?"Spirituosen":k).toUpperCase())}</h3><div class="grid">${ps.map(([p,i])=>`<button class="prod" data-i="${i}"><b>${esc(p.n)}</b><span>${eur(p.p)}</span>${cnt[p.n]?`<i>${cnt[p.n]}</i>`:""}</button>`).join("")}</div>`}).join("");
+}
+$("prods").onclick=e=>{const b=e.target.closest(".prod");if(!b)return;const p=karte[+b.dataset.i];addBon(p.n,p.p)};
+let rueck=false;
+$("rueck").onclick=()=>{rueck=!rueck;bon=[];$("rueck").setAttribute("aria-pressed",rueck);document.querySelector(".bon").classList.toggle("rueck",rueck);renderBon()};
+function addBon(n,p){if(rueck)p=-Math.abs(p);const x=bon.find(x=>x.n===n&&x.p===p);x?x.q++:bon.push({n,p,q:1});renderBon()}
+function renderBon(){
+ $("bon").innerHTML=bon.length?bon.map((x,i)=>`<li><span>${x.q}× ${esc(x.n)}</span><span>${eur(x.p*x.q)}</span><button data-i="${i}" aria-label="eins weniger">−</button></li>`).join(""):`<li class="empty">Getränke antippen …</li>`;
+ $("sum").textContent=eur(bon.reduce((s,x)=>s+x.p*x.q,0));if(rueck&&!bon.length)$("bon").innerHTML=`<li class="empty">Rückbuchung: Getränke antippen, dann Bar, PayPal oder Privatentnahme. Der Betrag wird abgezogen.</li>`;renderProds();
+}
+$("bon").onclick=e=>{const b=e.target.closest("button");if(!b)return;const x=bon[+b.dataset.i];if(--x.q<=0)bon.splice(+b.dataset.i,1);renderBon()};
+$("clear").onclick=()=>{bon=[];renderBon()};
+const frei=n=>{const c=cents($("frei").value);if(c>0){addBon(n,c);$("frei").value=""}};
+$("freiAdd").onclick=()=>frei("Spende");$("freiTip").onclick=()=>frei("Trinkgeld");
+document.querySelector(".tip").onclick=e=>{const b=e.target.closest("[data-t]");if(b)addBon("Trinkgeld",+b.dataset.t)};
+const tipOf=m=>m.reduce((s,b)=>s+b.items.filter(i=>i.n==="Trinkgeld").reduce((a,i)=>a+i.p*i.q,0),0);
+async function pay(z){
+ if(!bon.length)return;const sum=bon.reduce((s,x)=>s+x.p*x.q,0);
+ const b={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),abend:$("tag").value||today(),ts:new Date().toISOString(),zahl:z,summe:sum,items:bon.map(x=>({n:x.n,p:x.p,q:x.q}))};
+ const keep=bon;bon=[];if(rueck){rueck=false;$("rueck").setAttribute("aria-pressed",false);document.querySelector(".bon").classList.remove("rueck")}renderBon();
+ try{await store.addBuchung(b)}catch(e){bon=keep;renderBon();warn("Buchung nicht gespeichert ("+(e&&e.code||"Fehler")+"). Bitte nochmal tippen.")}
+}
+$("payBar").onclick=()=>pay("bar");$("payPriv").onclick=()=>pay("privat");
+$("payPP").onclick=()=>{if(!bon.length)return;if(rueck){pay("paypal");return}$("qrAmt").textContent=eur(bon.reduce((s,x)=>s+x.p*x.q,0))+" €";$("qr").hidden=false};
+$("qrNo").onclick=()=>{$("qr").hidden=true};$("qrOk").onclick=()=>{$("qr").hidden=true;pay("paypal")};
+$("tag").onchange=render;
+
+function render(){
+ const t=$("tag").value,mine=buch.filter(b=>b.abend===t);
+ const bar=mine.filter(b=>b.zahl==="bar").reduce((s,b)=>s+b.summe,0),pp=mine.filter(b=>b.zahl==="paypal").reduce((s,b)=>s+b.summe,0);
+ $("umsatz").textContent=eur(bar+pp)+" €";const pv=mine.filter(b=>b.zahl==="privat").reduce((s,b)=>s+b.summe,0);
+ $("umsatzSub").textContent=`bar ${eur(bar)} · paypal ${eur(pp)} · davon Trinkgeld ${eur(tipOf(mine.filter(b=>b.zahl!=="privat")))} · privat ${eur(pv)} · ${mine.length} Bons`;
+ const last=mine.slice().sort((a,b)=>b.ts<a.ts?-1:1);
+ $("last").innerHTML=last.length?"<b>Bons dieses Abends</b>"+last.map(b=>`<div><span>${esc(b.ts.slice(11,16))}</span><span>${esc(b.items.map(i=>i.q+"× "+i.n).join(", "))}</span><span>${eur(b.summe)} ${b.zahl==="bar"?"bar":b.zahl==="privat"?"privat":"PP"}</span><button class="mini${armed===b.id?" armed":""}" data-id="${esc(b.id)}">${armed===b.id?"wirklich?":"Storno"}</button></div>`).join(""):"";
+ renderBon();renderAbr();try{syncStatus()}catch(e){}
+}
+$("last").onclick=async e=>{const b=e.target.closest("button");if(!b)return;const id=b.dataset.id;
+ if(armed!==id){armed=id;render();setTimeout(()=>{if(armed===id){armed=null;render()}},4000);return}
+ armed=null;try{await store.delBuchung(id)}catch(e){warn("Storno fehlgeschlagen, bitte nochmal.")}};
+
+/* Abrechnung */
+function stats(t){const m=buch.filter(b=>b.abend===t);const s=z=>m.filter(b=>b.zahl===z).reduce((a,b)=>a+b.summe,0);const a=abende[t]||{};
+ const bar=s("bar"),pp=s("paypal"),ek=a.einkauf||0;const so=(Array.isArray(a.sonstiges)?a.sonstiges:[]).reduce((x,y)=>x+(typeof y.betrag==="number"?y.betrag:0),0);const ekOf=n=>{const k=karte.find(x=>x.n===n)||DEF.find(x=>x.n===n);return k&&typeof k.ek==="number"?k.ek:0};const we=m.reduce((x,b)=>x+b.items.reduce((y,i)=>y+(i.p<0?-1:1)*i.q*ekOf(i.n),0),0);const vb=a.verbrauch||0;return{m,bar,pp,pv:s("privat"),ek,so,we,vb,anf:a.anfang||0,gew:bar+pp+so-ek,spende:bar+pp+so-we-vb}}
+function renderAbr(){
+ const tage=[...new Set([...buch.map(b=>b.abend),...Object.keys(abende),$("tag").value])].sort().reverse();
+ const sel=$("abSel"),cur=sel.value||$("tag").value;
+ sel.innerHTML=tage.map(t=>`<option value="${esc(t)}"${t===cur?" selected":""}>${esc(dfmt(t))}</option>`).join("");
+ const t=sel.value,st=stats(t),a=abende[t]||{};
+ if(document.activeElement!==$("anfang"))$("anfang").value=a.anfang?eur(a.anfang):"";
+ if(document.activeElement!==$("einkauf"))$("einkauf").value=a.einkauf?eur(a.einkauf):"";
+ if(document.activeElement!==$("verbrauch"))$("verbrauch").value=a.verbrauch?eur(a.verbrauch):"";
+ if(document.activeElement!==$("notiz"))$("notiz").value=a.notiz||"";
+ $("res").innerHTML=[["Umsatz",st.bar+st.pp],["davon bar",st.bar],["davon PayPal",st.pp],["davon Trinkgeld",tipOf(st.m.filter(b=>b.zahl!=="privat"))],["Privatentnahme (zum Verkaufspreis)",st.pv],["Soll in der Kasse",st.anf+st.bar],["Sonstige Einnahmen",st.so],["Wareneinsatz (verkaufte Menge)",st.we],["Verbrauch (Eis, Nüsse, Suppe …)",st.vb],["Einkauf gesamt",st.ek],["Kassenergebnis inkl. Vorrat",st.gew]].map(([l,v])=>`<div>${l}<b>${eur(v)}</b></div>`).join("")+`<div class="hl">Spende an den Verein<b>${eur(st.spende)}</b></div>`;
+ const sl=Array.isArray(a.sonstiges)?a.sonstiges:[];$("sonst").innerHTML=sl.length?"<b>Sonstige Einnahmen</b>"+sl.map(x=>`<div class=\"r2\"><span>${esc(x.text||"")}</span><span>${eur(x.betrag||0)}</span></div>`).join(""):"";
+ const agg={};st.m.forEach(b=>b.items.forEach(i=>{const k=i.n;agg[k]=agg[k]||{q:0,s:0};agg[k].q+=i.q;agg[k].s+=i.p*i.q}));
+ const rows=Object.entries(agg).sort((x,y)=>y[1].s-x[1].s);
+ $("sold").innerHTML=rows.length?rows.map(([n,v])=>`<tr><td>${esc(n)}</td><td class="n">${v.q}</td><td class="n">${eur(v.s)}</td></tr>`).join(""):`<tr><td colspan="3">Noch nichts verkauft.</td></tr>`;
+ let T={bar:0,pp:0,ek:0,gew:0};
+ $("alle").innerHTML=tage.filter(x=>buch.some(b=>b.abend===x)||abende[x]).map(x=>{const s=stats(x);T.bar+=s.bar;T.pp+=s.pp;T.ek+=s.ek;T.gew+=s.spende;
+  return`<tr><td>${esc(dfmt(x))}</td><td class="n">${eur(s.bar)}</td><td class="n">${eur(s.pp)}</td><td class="n">${eur(s.ek)}</td><td class="n">${eur(s.spende)}</td></tr>`}).join("");
+ $("alleSum").innerHTML=`<tr><td>Summe</td><td class="n">${eur(T.bar)}</td><td class="n">${eur(T.pp)}</td><td class="n">${eur(T.ek)}</td><td class="n">${eur(T.gew)}</td></tr>`;
+}
+$("abSel").onchange=renderAbr;
+let saveT;function saveAbend(){clearTimeout(saveT);saveT=setTimeout(async()=>{const t=$("abSel").value;
+ const o={...(abende[t]||{}),datum:t,anfang:cents($("anfang").value),einkauf:cents($("einkauf").value),verbrauch:cents($("verbrauch").value),notiz:$("notiz").value.slice(0,2000)};
+ const a=abende[t]||{};if(a.anfang===o.anfang&&a.einkauf===o.einkauf&&(a.verbrauch||0)===o.verbrauch&&(a.notiz||"")===o.notiz)return;
+ try{await store.setAbend(t,o)}catch(e){warn("Abend nicht gespeichert.")}},700)}
+["anfang","einkauf","verbrauch","notiz"].forEach(id=>{$(id).oninput=saveAbend;$(id).onblur=()=>{saveAbend();setTimeout(renderAbr,800)}});
+$("csv").onclick=async()=>{
+ const L=["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch.slice().sort((a,b)=>a.ts<b.ts?-1:1).map(b=>[dfmt(b.abend),b.ts.slice(11,16),b.zahl,b.items.map(i=>i.q+"x "+i.n).join(", "),eur(b.summe)].join(";")));
+ L.push("","Abend;Einkauf;Notiz",...Object.values(abende).map(a=>[dfmt(a.datum),eur(a.einkauf||0),(a.notiz||"").replace(/;/g,",")].join(";")));
+ const txt=L.join("\n");if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){$("csvMsg").textContent="Kopieren wurde vom Browser blockiert."}};
+
+/* Karte bearbeiten */
+function loadEd(){edRows=karte.map(p=>({...p}));drawEd()}
+function drawEd(){$("ed").innerHTML=edRows.map((p,i)=>`<div class="ed"><input data-i="${i}" data-f="n" value="${esc(p.n)}" aria-label="Name"><input data-i="${i}" data-f="p" inputmode="decimal" value="${eur(p.p)}" aria-label="Preis" title="Verkaufspreis"><input data-i="${i}" data-f="ek" inputmode="decimal" value="${eur(p.ek||0)}" aria-label="Einkauf pro Stück" title="Einkauf pro Stück"><select data-i="${i}" data-f="k">${KATS.map(k=>`<option${k===p.k?" selected":""}>${k}</option>`).join("")}</select><button class="mini" data-del="${i}" aria-label="löschen">✕</button></div>`).join("")}
+$("ed").oninput=e=>{const t=e.target,i=+t.dataset.i;if(isNaN(i))return;const f=t.dataset.f;edRows[i][f]=(f==="p"||f==="ek")?cents(t.value):t.value};
+$("ed").onchange=$("ed").oninput;
+$("ed").onclick=e=>{const d=e.target.dataset.del;if(d!==undefined){edRows.splice(+d,1);drawEd()}};
+$("edAdd").onclick=()=>{edRows.push({n:"",p:0,ek:0,k:"Sonstiges"});drawEd()};
+$("edSave").onclick=async()=>{const p=edRows.filter(r=>r.n.trim()&&r.p>0).map(r=>({n:r.n.trim().slice(0,40),p:r.p,ek:r.ek||0,k:KATS.includes(r.k)?r.k:"Sonstiges"}));
+ try{await store.setKarte(p);$("edMsg").textContent="Gespeichert."}catch(e){$("edMsg").textContent="Nicht gespeichert, bitte nochmal."}};
+
+$("tokSave").onclick=()=>{const v=$("tok").value.trim();try{v?localStorage.setItem("bb_token",v):localStorage.removeItem("bb_token")}catch(e){}$("tok").value="";$("tok").placeholder=v?"gespeichert":"github_pat_…";doSync()};
+$("syncNow").onclick=()=>doSync();
+/* Start */
+render();
+buch=local.get("buch",[]);abende=local.get("abende",{});karte=local.get("karte",DEF);render();
+(async()=>{for(const k of ["buch","abende","karte"]){const v=await idb.get(k);const cur=localStorage.getItem("bb_"+k);
+ if(v!==undefined&&!cur){try{localStorage.setItem("bb_"+k,JSON.stringify(v))}catch(e){}if(k==="buch")buch=v;if(k==="abende")abende=v;if(k==="karte")karte=v}
+ else if(v===undefined&&cur)idb.set(k,JSON.parse(cur))}render();syncStatus();doSync()})();
+/* Automatische Sicherung nach GitHub, sobald Internet da ist */
+const REPO="moschle/broiler-kasse-daten";
+const dev=(()=>{let d=localStorage.getItem("bb_dev");if(!d){d="ipad-"+Math.random().toString(36).slice(2,8);try{localStorage.setItem("bb_dev",d)}catch(e){}}return d})();
+let syncT;function planSync(){clearTimeout(syncT);syncT=setTimeout(doSync,4000)}
+function syncStatus(){const s=local.get("sync",{});const tok=localStorage.getItem("bb_token");const n=buch.filter(b=>!s.ts||b.ts>s.stand).length;
+ const el=$("syncInfo");if(el)el.textContent=!tok?"Automatische Sicherung noch nicht eingerichtet (unten bei Karte).":s.ts?("Zuletzt gesichert: "+new Date(s.ts).toLocaleString("de-DE")+(n?" · "+n+" neue Bons warten auf Internet":" · alles gesichert")):"Noch nie gesichert – wartet auf Internet.";
+ const old=buch.some(b=>(!s.ts||b.ts>s.stand)&&Date.now()-Date.parse(b.ts)>36*3600e3);
+ warn(tok&&old?"Einige Bons sind seit über 36 Stunden nicht gesichert. iPad kurz ins WLAN bringen und die Kasse öffnen.":"")}
+async function doSync(){const tok=localStorage.getItem("bb_token");syncStatus();if(!tok||!navigator.onLine)return;
+ const path="sicherung/"+dev+".json",url="https://api.github.com/repos/"+REPO+"/contents/"+path,h={Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"};
+ const stand=buch.reduce((m,b)=>b.ts>m?b.ts:m,"");
+ const body=JSON.stringify({geraet:dev,gesichert:new Date().toISOString(),buchungen:buch,abende,karte},null,1);
+ try{let sha;const g=await fetch(url,{headers:h,cache:"no-store"});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;
+  const b64=btoa(unescape(encodeURIComponent(body)));
+  const r=await fetch(url,{method:"PUT",headers:h,body:JSON.stringify({message:"Sicherung "+new Date().toLocaleString("de-DE"),content:b64,sha})});
+  if(!r.ok)throw r.status;local.set("sync",{ts:Date.now(),stand});syncStatus()}
+ catch(e){const el=$("syncInfo");if(el)el.textContent="Sicherung fehlgeschlagen ("+e+"). Schlüssel prüfen."}}
+addEventListener("online",doSync);setInterval(doSync,5*60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)doSync()});
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
