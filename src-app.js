@@ -1,3 +1,8 @@
+if(window.NodeList&&!NodeList.prototype.forEach)NodeList.prototype.forEach=Array.prototype.forEach;
+if(!Object.values)Object.values=function(o){return Object.keys(o).map(function(k){return o[k]})};
+if(!Object.entries)Object.entries=function(o){return Object.keys(o).map(function(k){return [k,o[k]]})};
+function xhr(method,url,headers,body){return new Promise(function(res,rej){var r=new XMLHttpRequest();r.open(method,url,true);for(var k in headers)r.setRequestHeader(k,headers[k]);
+ r.onload=function(){res({ok:r.status>=200&&r.status<300,status:r.status,json:function(){return Promise.resolve(JSON.parse(r.responseText||"{}"))}})};r.onerror=function(){rej("Netz")};r.send(body||null)})}
 {
 const KATS=["Bier","Wein","Kurze","Ohne","Essen","Sonstiges"];
 const DEF=[["Hofmann Export",300,"Bier",87],["Hofmann Pils",300,"Bier",94],["Alkoholfrei 0,5",300,"Bier",107],["Wein weiß",500,"Wein",140],["Wein rot",500,"Wein",131],["Wein spezial",600,"Wein",250],["Weinschorle",400,"Wein",160],["Sekt auf Eis",500,"Wein",186],["Helmut Roter Wermut",500,"Kurze",200],["Berta Grappa Monpra",300,"Kurze",103],["Freimeister Wodka",300,"Kurze",72],["Limonade",250,"Ohne",95],["Weißer Tee",200,"Ohne",30],["Tee Aufguss",150,"Ohne",0],["Espresso",100,"Ohne",15],["Espresso doppelt",200,"Ohne",30],["Wasser",100,"Ohne",19],["Suppe",400,"Essen",0],["Suppe Nachschlag",200,"Essen",0],["Erdnüsse",150,"Essen",0]].map(([n,p,k,ek])=>({n,p,k,ek}));
@@ -104,7 +109,7 @@ let saveT;function saveAbend(){clearTimeout(saveT);saveT=setTimeout(async()=>{co
 $("csv").onclick=async()=>{
  const L=["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch.slice().sort((a,b)=>a.ts<b.ts?-1:1).map(b=>[dfmt(b.abend),b.ts.slice(11,16),b.zahl,b.items.map(i=>i.q+"x "+i.n).join(", "),eur(b.summe)].join(";")));
  L.push("","Abend;Einkauf;Notiz",...Object.values(abende).map(a=>[dfmt(a.datum),eur(a.einkauf||0),(a.notiz||"").replace(/;/g,",")].join(";")));
- const txt=L.join("\n");if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){$("csvMsg").textContent="Kopieren wurde vom Browser blockiert."}};
+ const txt=L.join("\n");if(!navigator.clipboard&&!navigator.share){showTxt(txt);return}if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){showTxt(txt)}};
 
 /* Karte bearbeiten */
 function loadEd(){edRows=karte.map(p=>({...p}));drawEd()}
@@ -136,12 +141,13 @@ async function doSync(){const tok=localStorage.getItem("bb_token");syncStatus();
  const path="sicherung/"+dev+".json",url="https://api.github.com/repos/"+REPO+"/contents/"+path,h={Authorization:"Bearer "+tok,Accept:"application/vnd.github+json"};
  const stand=buch.reduce((m,b)=>b.ts>m?b.ts:m,"");
  const body=JSON.stringify({geraet:dev,gesichert:new Date().toISOString(),buchungen:buch,abende,karte},null,1);
- try{let sha;const g=await fetch(url,{headers:h,cache:"no-store"});if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;
+ try{let sha;const g=await xhr("GET",url+"?t="+Date.now(),h);if(g.ok)sha=(await g.json()).sha;else if(g.status!==404)throw g.status;
   const b64=btoa(unescape(encodeURIComponent(body)));
-  const r=await fetch(url,{method:"PUT",headers:h,body:JSON.stringify({message:"Sicherung "+new Date().toLocaleString("de-DE"),content:b64,sha})});
+  const r=await xhr("PUT",url,h,JSON.stringify({message:"Sicherung "+new Date().toLocaleString("de-DE"),content:b64,sha}));
   if(!r.ok)throw r.status;local.set("sync",{ts:Date.now(),stand});syncStatus()}
  catch(e){const el=$("syncInfo");if(el)el.textContent="Sicherung fehlgeschlagen ("+e+"). Schlüssel prüfen."}}
 addEventListener("online",doSync);setInterval(doSync,5*60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)doSync()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
+function showTxt(t){let ta=document.getElementById("expTxt");if(!ta){ta=document.createElement("textarea");ta.id="expTxt";ta.style.cssText="width:100%;height:220px;font:13px monospace;margin-top:8px";$("csvMsg").parentNode.appendChild(ta)}ta.value=t;ta.focus();ta.setSelectionRange(0,t.length);$("csvMsg").textContent="Text ist markiert: lange drücken → Kopieren, dann in eine Nachricht einfügen."}
