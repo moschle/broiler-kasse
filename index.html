@@ -136,7 +136,7 @@ tfoot td{font-weight:700;border-top:2px solid var(--k)}
 <script>
 {
 const KATS=["Bier","Wein","Kurze","Ohne","Essen","Sonstiges"];
-const DEF=[["Hofmann Export",300,"Bier",87],["Hofmann Pils",300,"Bier",94],["Alkoholfrei 0,5",300,"Bier",107],["Wein weiß",500,"Wein",140],["Wein rot",500,"Wein",131],["Wein spezial",600,"Wein",250],["Weinschorle",400,"Wein",160],["Sekt auf Eis",500,"Wein",186],["Helmut Roter Wermut",500,"Kurze",200],["Berta Grappa Monpra",350,"Kurze",103],["Freimeister Wodka",300,"Kurze",72],["Limonade",250,"Ohne",95],["Weißer Tee",300,"Ohne",30],["Tee Aufguss",150,"Ohne",0],["Espresso",100,"Ohne",15],["Espresso doppelt",200,"Ohne",30],["Wasser",100,"Ohne",19],["Suppe",300,"Essen",0],["Suppe Nachschlag",200,"Essen",0],["Erdnüsse",150,"Essen",0]].map(([n,p,k,ek])=>({n,p,k,ek}));
+const DEF=[["Hofmann Export",300,"Bier",87],["Hofmann Pils",300,"Bier",94],["Alkoholfrei 0,5",300,"Bier",107],["Wein weiß",500,"Wein",140],["Wein rot",500,"Wein",131],["Wein spezial",600,"Wein",250],["Weinschorle",400,"Wein",160],["Sekt auf Eis",500,"Wein",186],["Helmut Roter Wermut",500,"Kurze",200],["Berta Grappa Monpra",300,"Kurze",103],["Freimeister Wodka",300,"Kurze",72],["Limonade",250,"Ohne",95],["Weißer Tee",200,"Ohne",30],["Tee Aufguss",150,"Ohne",0],["Espresso",100,"Ohne",15],["Espresso doppelt",200,"Ohne",30],["Wasser",100,"Ohne",19],["Suppe",400,"Essen",0],["Suppe Nachschlag",200,"Essen",0],["Erdnüsse",150,"Essen",0]].map(([n,p,k,ek])=>({n,p,k,ek}));
 const $=id=>document.getElementById(id);
 const eur=c=>(c/100).toFixed(2).replace(".",",");
 const cents=s=>{const v=parseFloat(String(s||"").replace(",","."));return isFinite(v)?Math.round(v*100):0};
