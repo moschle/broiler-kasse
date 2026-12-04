@@ -132,8 +132,8 @@ nav button{margin-left:6px}.row>*{margin-right:6px}.row>*:last-child{margin-righ
  </div>
  <div class="card"><h2>Alle Abende</h2>
   <div class="scroll"><table><thead><tr><th>Datum</th><th class="n">Bar</th><th class="n">PayPal</th><th class="n">Einkauf</th><th class="n">Ergebnis</th></tr></thead><tbody id="alle"></tbody><tfoot id="alleSum"></tfoot></table></div>
-  <div class="row"><button class="btn bar" id="mail" style="background:var(--k);color:var(--s)">Per Mail schicken</button><button class="btn" id="csv">Text anzeigen / teilen</button></div>
-  <p class="note">App-Version 14 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
+  <div class="row"><a class="btn bar" id="mail" href="mailto:" style="background:var(--k);color:var(--s);display:inline-block;line-height:44px;text-decoration:none">Per Mail schicken</a><button class="btn" id="csv">Text anzeigen / teilen</button></div>
+  <p class="note">App-Version 15 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
  </div>
 </section>
 <section id="v-karte" class="view">
@@ -489,6 +489,10 @@ var __values = (this && this.__values) || function(o) {
             return { m: m, bar: bar, pp: pp, pv: s("privat"), ek: ek, so: so, we: we, vb: vb, anf: a.anfang || 0, gew: bar + pp + so - ek, spende: bar + pp + so - we - vb };
         }
         function renderAbr() {
+            try {
+                $_1("mail").href = mailHref();
+            }
+            catch (e) { }
             var tage = __spreadArray([], __read(new Set(__spreadArray(__spreadArray(__spreadArray([], __read(buch_1.map(function (b) { return b.abend; })), false), __read(Object.keys(abende_1)), false), [$_1("tag").value], false))), false).sort().reverse();
             var sel = $_1("abSel"), cur = sel.value || $_1("tag").value;
             sel.innerHTML = tage.map(function (t) { return "<option value=\"".concat(esc_1(t), "\"").concat(t === cur ? " selected" : "", ">").concat(esc_1(dfmt_1(t)), "</option>"); }).join("");
@@ -562,13 +566,13 @@ var __values = (this && this.__values) || function(o) {
             L.push.apply(L, __spreadArray(["", "Abend;Einkauf;Notiz"], __read(Object.values(abende_1).map(function (a) { return [dfmt_1(a.datum), eur_1(a.einkauf || 0), (a.notiz || "").replace(/;/g, ",")].join(";"); })), false));
             return L.join("\n");
         }
-        $_1("mail").onclick = function () { var t; try {
+        function mailHref() { var t; try {
             t = exportTxt();
         }
         catch (e) {
-            $_1("csvMsg").textContent = "Fehler beim Export: " + e;
-            return;
-        } location.href = "mailto:?subject=" + encodeURIComponent("Broiler-Kasse Export " + today_1()) + "&body=" + encodeURIComponent(t); };
+            t = "Fehler beim Export: " + e;
+        } return "mailto:?subject=" + encodeURIComponent("Broiler-Kasse Export " + today_1()) + "&body=" + encodeURIComponent(t); }
+        $_1("mail").onclick = function () { this.href = mailHref(); };
         $_1("csv").onclick = function () { return __awaiter(_this, void 0, void 0, function () {
             var txt, e_4, e_5;
             return __generator(this, function (_a) {

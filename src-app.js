@@ -81,7 +81,7 @@ $("last").onclick=async e=>{const b=e.target.closest("button");if(!b)return;cons
 /* Abrechnung */
 function stats(t){const m=buch.filter(b=>b.abend===t);const s=z=>m.filter(b=>b.zahl===z).reduce((a,b)=>a+b.summe,0);const a=abende[t]||{};
  const bar=s("bar"),pp=s("paypal"),ek=a.einkauf||0;const so=(Array.isArray(a.sonstiges)?a.sonstiges:[]).reduce((x,y)=>x+(typeof y.betrag==="number"?y.betrag:0),0);const ALIAS={"Wermut":"Helmut Roter Wermut","Grappa":"Berta Grappa Monpra","Wodka":"Freimeister Wodka"};const ekOf=n=>{n=ALIAS[n]||n;const k=karte.find(x=>x.n===n)||DEF.find(x=>x.n===n);return k&&typeof k.ek==="number"?k.ek:0};const we=m.reduce((x,b)=>x+b.items.reduce((y,i)=>y+(i.p<0?-1:1)*i.q*ekOf(i.n),0),0);const vb=a.verbrauch||0;return{m,bar,pp,pv:s("privat"),ek,so,we,vb,anf:a.anfang||0,gew:bar+pp+so-ek,spende:bar+pp+so-we-vb}}
-function renderAbr(){
+function renderAbr(){try{$("mail").href=mailHref()}catch(e){}
  const tage=[...new Set([...buch.map(b=>b.abend),...Object.keys(abende),$("tag").value])].sort().reverse();
  const sel=$("abSel"),cur=sel.value||$("tag").value;
  sel.innerHTML=tage.map(t=>`<option value="${esc(t)}"${t===cur?" selected":""}>${esc(dfmt(t))}</option>`).join("");
@@ -110,7 +110,8 @@ function exportTxt(){
  const L=["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch.slice().sort((a,b)=>a.ts<b.ts?-1:1).map(b=>[dfmt(b.abend),b.ts.slice(11,16),b.zahl,b.items.map(i=>i.q+"x "+i.n).join(", "),eur(b.summe)].join(";")));
  L.push("","Abend;Einkauf;Notiz",...Object.values(abende).map(a=>[dfmt(a.datum),eur(a.einkauf||0),(a.notiz||"").replace(/;/g,",")].join(";")));
  return L.join("\n")}
-$("mail").onclick=()=>{let t;try{t=exportTxt()}catch(e){$("csvMsg").textContent="Fehler beim Export: "+e;return}location.href="mailto:?subject="+encodeURIComponent("Broiler-Kasse Export "+today())+"&body="+encodeURIComponent(t)};
+function mailHref(){let t;try{t=exportTxt()}catch(e){t="Fehler beim Export: "+e}return "mailto:?subject="+encodeURIComponent("Broiler-Kasse Export "+today())+"&body="+encodeURIComponent(t)}
+$("mail").onclick=function(){this.href=mailHref()};
 $("csv").onclick=async()=>{let txt;try{txt=exportTxt()}catch(e){$("csvMsg").textContent="Fehler beim Export: "+e;return}
  if(!navigator.clipboard&&!navigator.share){showTxt(txt);return}if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){showTxt(txt)}};
 
