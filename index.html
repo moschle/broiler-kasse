@@ -132,7 +132,7 @@ nav button{margin-left:6px}.row>*{margin-right:6px}.row>*:last-child{margin-righ
  </div>
  <div class="card"><h2>Alle Abende</h2>
   <div class="scroll"><table><thead><tr><th>Datum</th><th class="n">Bar</th><th class="n">PayPal</th><th class="n">Einkauf</th><th class="n">Spende</th></tr></thead><tbody id="alle"></tbody><tfoot id="alleSum"></tfoot></table></div>
-  <div class="row"><button class="btn" id="csv">Exportieren / teilen</button></div>
+  <div class="row"><button class="btn bar" id="mail" style="background:var(--k);color:var(--s)">Per Mail schicken</button><button class="btn" id="csv">Text anzeigen / teilen</button></div>
   <p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
  </div>
 </section>
@@ -556,14 +556,30 @@ var __values = (this && this.__values) || function(o) {
             }); }, 700);
         }
         ["anfang", "einkauf", "verbrauch", "notiz"].forEach(function (id) { $_1(id).oninput = saveAbend; $_1(id).onblur = function () { saveAbend(); setTimeout(renderAbr, 800); }; });
+        function exportTxt() {
+            var L = ["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch_1.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).map(function (b) { return [dfmt_1(b.abend), b.ts.slice(11, 16), b.zahl, b.items.map(function (i) { return i.q + "x " + i.n; }).join(", "), eur_1(b.summe)].join(";"); }));
+            L.push.apply(L, __spreadArray(["", "Abend;Einkauf;Notiz"], __read(Object.values(abende_1).map(function (a) { return [dfmt_1(a.datum), eur_1(a.einkauf || 0), (a.notiz || "").replace(/;/g, ",")].join(";"); })), false));
+            return L.join("\n");
+        }
+        $_1("mail").onclick = function () { var t; try {
+            t = exportTxt();
+        }
+        catch (e) {
+            $_1("csvMsg").textContent = "Fehler beim Export: " + e;
+            return;
+        } location.href = "mailto:?subject=" + encodeURIComponent("Broiler-Kasse Export " + today_1()) + "&body=" + encodeURIComponent(t); };
         $_1("csv").onclick = function () { return __awaiter(_this, void 0, void 0, function () {
-            var L, txt, e_4, e_5;
+            var txt, e_4, e_5;
             return __generator(this, function (_a) {
                 switch (_a.label) {
                     case 0:
-                        L = ["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch_1.slice().sort(function (a, b) { return a.ts < b.ts ? -1 : 1; }).map(function (b) { return [dfmt_1(b.abend), b.ts.slice(11, 16), b.zahl, b.items.map(function (i) { return i.q + "x " + i.n; }).join(", "), eur_1(b.summe)].join(";"); }));
-                        L.push.apply(L, __spreadArray(["", "Abend;Einkauf;Notiz"], __read(Object.values(abende_1).map(function (a) { return [dfmt_1(a.datum), eur_1(a.einkauf || 0), (a.notiz || "").replace(/;/g, ",")].join(";"); })), false));
-                        txt = L.join("\n");
+                        try {
+                            txt = exportTxt();
+                        }
+                        catch (e) {
+                            $_1("csvMsg").textContent = "Fehler beim Export: " + e;
+                            return [2 /*return*/];
+                        }
                         if (!navigator.clipboard && !navigator.share) {
                             showTxt(txt);
                             return [2 /*return*/];
@@ -780,8 +796,8 @@ var __values = (this && this.__values) || function(o) {
         ta = document.createElement("textarea");
         ta.id = "expTxt";
         ta.style.cssText = "width:100%;height:220px;font:13px monospace;margin-top:8px";
-        $("csvMsg").parentNode.appendChild(ta);
-    } ta.value = t; ta.focus(); ta.setSelectionRange(0, t.length); $("csvMsg").textContent = "Text ist markiert: lange drücken → Kopieren, dann in eine Nachricht einfügen."; }
+        document.getElementById("csvMsg").parentNode.appendChild(ta);
+    } ta.value = t; ta.focus(); ta.setSelectionRange(0, t.length); document.getElementById("csvMsg").textContent = "Text ist markiert: lange drücken → Kopieren, dann in eine Nachricht einfügen."; }
 })();
 </script>
 </body></html>

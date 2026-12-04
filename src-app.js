@@ -106,10 +106,13 @@ let saveT;function saveAbend(){clearTimeout(saveT);saveT=setTimeout(async()=>{co
  const a=abende[t]||{};if(a.anfang===o.anfang&&a.einkauf===o.einkauf&&(a.verbrauch||0)===o.verbrauch&&(a.notiz||"")===o.notiz)return;
  try{await store.setAbend(t,o)}catch(e){warn("Abend nicht gespeichert.")}},700)}
 ["anfang","einkauf","verbrauch","notiz"].forEach(id=>{$(id).oninput=saveAbend;$(id).onblur=()=>{saveAbend();setTimeout(renderAbr,800)}});
-$("csv").onclick=async()=>{
+function exportTxt(){
  const L=["Datum;Uhrzeit;Zahlart;Posten;Betrag"].concat(buch.slice().sort((a,b)=>a.ts<b.ts?-1:1).map(b=>[dfmt(b.abend),b.ts.slice(11,16),b.zahl,b.items.map(i=>i.q+"x "+i.n).join(", "),eur(b.summe)].join(";")));
  L.push("","Abend;Einkauf;Notiz",...Object.values(abende).map(a=>[dfmt(a.datum),eur(a.einkauf||0),(a.notiz||"").replace(/;/g,",")].join(";")));
- const txt=L.join("\n");if(!navigator.clipboard&&!navigator.share){showTxt(txt);return}if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){showTxt(txt)}};
+ return L.join("\n")}
+$("mail").onclick=()=>{let t;try{t=exportTxt()}catch(e){$("csvMsg").textContent="Fehler beim Export: "+e;return}location.href="mailto:?subject="+encodeURIComponent("Broiler-Kasse Export "+today())+"&body="+encodeURIComponent(t)};
+$("csv").onclick=async()=>{let txt;try{txt=exportTxt()}catch(e){$("csvMsg").textContent="Fehler beim Export: "+e;return}
+ if(!navigator.clipboard&&!navigator.share){showTxt(txt);return}if(navigator.share){try{await navigator.share({title:"Broiler-Kasse Export",text:txt});$("csvMsg").textContent="Geteilt.";return}catch(e){if(e&&e.name==="AbortError")return}}try{await navigator.clipboard.writeText(txt);$("csvMsg").textContent="Kopiert. In Excel/Numbers einfügen oder mir in den Chat schicken."}catch(e){showTxt(txt)}};
 
 /* Karte bearbeiten */
 function loadEd(){edRows=karte.map(p=>({...p}));drawEd()}
@@ -150,4 +153,4 @@ addEventListener("online",doSync);setInterval(doSync,5*60e3);document.addEventLi
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
-function showTxt(t){let ta=document.getElementById("expTxt");if(!ta){ta=document.createElement("textarea");ta.id="expTxt";ta.style.cssText="width:100%;height:220px;font:13px monospace;margin-top:8px";$("csvMsg").parentNode.appendChild(ta)}ta.value=t;ta.focus();ta.setSelectionRange(0,t.length);$("csvMsg").textContent="Text ist markiert: lange drücken → Kopieren, dann in eine Nachricht einfügen."}
+function showTxt(t){let ta=document.getElementById("expTxt");if(!ta){ta=document.createElement("textarea");ta.id="expTxt";ta.style.cssText="width:100%;height:220px;font:13px monospace;margin-top:8px";document.getElementById("csvMsg").parentNode.appendChild(ta)}ta.value=t;ta.focus();ta.setSelectionRange(0,t.length);document.getElementById("csvMsg").textContent="Text ist markiert: lange drücken → Kopieren, dann in eine Nachricht einfügen."}
