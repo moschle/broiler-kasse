@@ -127,6 +127,20 @@ $("edSave").onclick=async()=>{const p=edRows.filter(r=>r.n.trim()&&r.p>0).map(r=
 
 $("tokSave").onclick=()=>{const v=$("tok").value.trim();try{v?localStorage.setItem("bb_token",v):localStorage.removeItem("bb_token")}catch(e){}$("tok").value="";$("tok").placeholder=v?"gespeichert":"github_pat_…";doSync()};
 $("syncNow").onclick=()=>{const el=$("syncInfo");if(!localStorage.getItem("bb_token")){warn("Erst den Schlüssel einfügen und speichern.");return}if(el)el.textContent="Sichere …";warn("Sichere …");doSync().then(()=>{const s2=local.get("sync",{});if(s2.ts&&Date.now()-s2.ts<15000)warn("Gesichert ✓ "+new Date(s2.ts).toLocaleTimeString("de-DE"))})};
+
+/* QR-Export: Abend als QR-Codes fürs iPhone */
+function qrText(t){const a=abende[t]||{};const m=buch.filter(b=>b.abend===t).sort((x,y)=>x.ts<y.ts?-1:1);
+ const L=["BROILER "+t+" anf="+eur(a.anfang||0)+" ek="+eur(a.einkauf||0)+" vb="+eur(a.verbrauch||0)];
+ m.forEach(b=>L.push(b.ts.slice(11,16)+";"+(b.zahl==="bar"?"b":b.zahl==="paypal"?"p":"x")+";"+b.items.map(i=>i.q+"x"+i.n+(i.p<0?"(-)":"")).join(",")+";"+eur(b.summe)));
+ if(a.notiz)L.push("notiz="+a.notiz.replace(/\n/g," "));return L.join("\n")}
+let qrParts=[],qrI=0;
+function showQr(){const n=qrParts.length;const q=qrcode(0,"L");q.addData(qrParts[qrI],"Byte");q.make();
+ $("qrExpImg").src=q.createDataURL(5,4);$("qrExpLbl").textContent="Code "+(qrI+1)+" von "+n;$("qrExp").hidden=false}
+$("qrBtn").onclick=()=>{const t=$("abSel").value;const txt=qrText(t);const size=500;const n=Math.ceil(txt.length/size);qrParts=[];
+ for(let i=0;i<n;i++)qrParts.push("BBO "+(i+1)+"/"+n+"\n"+txt.slice(i*size,(i+1)*size));qrI=0;showQr()};
+$("qrNext").onclick=()=>{if(qrI<qrParts.length-1){qrI++;showQr()}else $("qrExp").hidden=true};
+$("qrPrev").onclick=()=>{if(qrI>0){qrI--;showQr()}};
+$("qrClose").onclick=()=>{$("qrExp").hidden=true};
 /* Start */
 render();
 buch=local.get("buch",[]);abende=local.get("abende",{});karte=local.get("karte",DEF);render();
