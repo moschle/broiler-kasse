@@ -133,7 +133,7 @@ nav button{margin-left:6px}.row>*{margin-right:6px}.row>*:last-child{margin-righ
  <div class="card"><h2>Alle Abende</h2>
   <div class="scroll"><table><thead><tr><th>Datum</th><th class="n">Bar</th><th class="n">PayPal</th><th class="n">Einkauf</th><th class="n">Ergebnis</th></tr></thead><tbody id="alle"></tbody><tfoot id="alleSum"></tfoot></table></div>
   <div class="row"><a class="btn bar" id="mail" href="mailto:" style="background:var(--k);color:var(--s);display:inline-block;line-height:44px;text-decoration:none">Per Mail schicken</a><button class="btn" id="csv">Text anzeigen / teilen</button></div>
-  <p class="note">App-Version 15 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
+  <p class="note">App-Version 16 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
  </div>
 </section>
 <section id="v-karte" class="view">
@@ -655,7 +655,12 @@ var __values = (this && this.__values) || function(o) {
             v ? localStorage.setItem("bb_token", v) : localStorage.removeItem("bb_token");
         }
         catch (e) { } $_1("tok").value = ""; $_1("tok").placeholder = v ? "gespeichert" : "github_pat_…"; doSync(); };
-        $_1("syncNow").onclick = function () { return doSync(); };
+        $_1("syncNow").onclick = function () { var el = $_1("syncInfo"); if (!localStorage.getItem("bb_token")) {
+            warn("Erst den Schlüssel einfügen und speichern.");
+            return;
+        } if (el)
+            el.textContent = "Sichere …"; warn("Sichere …"); doSync().then(function () { var s2 = local_1.get("sync", {}); if (s2.ts && Date.now() - s2.ts < 15000)
+            warn("Gesichert ✓ " + new Date(s2.ts).toLocaleTimeString("de-DE")); }); };
         /* Start */
         render();
         buch_1 = local_1.get("buch", []);
@@ -774,7 +779,7 @@ var __values = (this && this.__values) || function(o) {
         }
         function doSync() {
             return __awaiter(this, void 0, void 0, function () {
-                var tok, path, url, h, stand, body, sha, g, b64, r, e_8, el;
+                var tok, path, url, h, stand, body, sha, g, b64, r, e_8, el, why;
                 return __generator(this, function (_a) {
                     switch (_a.label) {
                         case 0:
@@ -814,8 +819,10 @@ var __values = (this && this.__values) || function(o) {
                         case 7:
                             e_8 = _a.sent();
                             el = $_1("syncInfo");
+                            why = e_8 === 401 ? "Schlüssel ungültig oder abgelaufen" : (e_8 === 403 || e_8 === 404) ? "Schlüssel hat keinen Schreibzugriff auf broiler-kasse-daten (beim Schlüssel: Repository broiler-kasse-daten, Contents: Read and write)" : e_8 === "Netz" ? "keine Verbindung zu GitHub (Internet an?)" : "Fehler " + e_8;
                             if (el)
-                                el.textContent = "Sicherung fehlgeschlagen (" + e_8 + "). Schlüssel prüfen.";
+                                el.textContent = "Sicherung fehlgeschlagen: " + why + ".";
+                            warn("Sicherung fehlgeschlagen: " + why);
                             return [3 /*break*/, 8];
                         case 8: return [2 /*return*/];
                     }

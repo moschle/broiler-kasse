@@ -126,7 +126,7 @@ $("edSave").onclick=async()=>{const p=edRows.filter(r=>r.n.trim()&&r.p>0).map(r=
  try{await store.setKarte(p);$("edMsg").textContent="Gespeichert."}catch(e){$("edMsg").textContent="Nicht gespeichert, bitte nochmal."}};
 
 $("tokSave").onclick=()=>{const v=$("tok").value.trim();try{v?localStorage.setItem("bb_token",v):localStorage.removeItem("bb_token")}catch(e){}$("tok").value="";$("tok").placeholder=v?"gespeichert":"github_pat_…";doSync()};
-$("syncNow").onclick=()=>doSync();
+$("syncNow").onclick=()=>{const el=$("syncInfo");if(!localStorage.getItem("bb_token")){warn("Erst den Schlüssel einfügen und speichern.");return}if(el)el.textContent="Sichere …";warn("Sichere …");doSync().then(()=>{const s2=local.get("sync",{});if(s2.ts&&Date.now()-s2.ts<15000)warn("Gesichert ✓ "+new Date(s2.ts).toLocaleTimeString("de-DE"))})};
 /* Start */
 render();
 buch=local.get("buch",[]);abende=local.get("abende",{});karte=local.get("karte",DEF);render();
@@ -158,7 +158,7 @@ async function doSync(){const tok=localStorage.getItem("bb_token");syncStatus();
   const b64=btoa(unescape(encodeURIComponent(body)));
   const r=await xhr("PUT",url,h,JSON.stringify({message:"Sicherung "+new Date().toLocaleString("de-DE"),content:b64,sha}));
   if(!r.ok)throw r.status;local.set("sync",{ts:Date.now(),stand});syncStatus()}
- catch(e){const el=$("syncInfo");if(el)el.textContent="Sicherung fehlgeschlagen ("+e+"). Schlüssel prüfen."}}
+ catch(e){const el=$("syncInfo");const why=e===401?"Schlüssel ungültig oder abgelaufen":(e===403||e===404)?"Schlüssel hat keinen Schreibzugriff auf broiler-kasse-daten (beim Schlüssel: Repository broiler-kasse-daten, Contents: Read and write)":e==="Netz"?"keine Verbindung zu GitHub (Internet an?)":"Fehler "+e;if(el)el.textContent="Sicherung fehlgeschlagen: "+why+".";warn("Sicherung fehlgeschlagen: "+why)}}
 addEventListener("online",doSync);setInterval(doSync,5*60e3);document.addEventListener("visibilitychange",()=>{if(!document.hidden)doSync()});
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
