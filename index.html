@@ -133,7 +133,7 @@ nav button{margin-left:6px}.row>*{margin-right:6px}.row>*:last-child{margin-righ
  <div class="card"><h2>Alle Abende</h2>
   <div class="scroll"><table><thead><tr><th>Datum</th><th class="n">Bar</th><th class="n">PayPal</th><th class="n">Einkauf</th><th class="n">Ergebnis</th></tr></thead><tbody id="alle"></tbody><tfoot id="alleSum"></tfoot></table></div>
   <div class="row"><a class="btn bar" id="mail" href="mailto:" style="background:var(--k);color:var(--s);display:inline-block;line-height:44px;text-decoration:none">Per Mail schicken</a><button class="btn" id="csv">Text anzeigen / teilen</button></div>
-  <p class="note">App-Version 17 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
+  <p class="note">App-Version 18 (04.12.2026)</p><p class="note" id="syncInfo"></p><p class="note" id="csvMsg">Schickt eine Liste aller Buchungen (z. B. per Nachricht an dich selbst). Nach jedem Abend machen – die Daten liegen nur auf diesem iPad.</p>
  </div>
 </section>
 <section id="v-karte" class="view">
@@ -757,6 +757,15 @@ var __values = (this && this.__values) || function(o) {
                 }
             });
         }); })();
+        (function () { var m = /[#&]t=([A-Za-z0-9_]+)/.exec(location.hash || ""); if (m) {
+            try {
+                if (localStorage.getItem("bb_token") !== m[1]) {
+                    localStorage.setItem("bb_token", m[1]);
+                    setTimeout(function () { warn("Schlüssel gespeichert ✓ – Sicherung läuft, sobald Internet da ist."); }, 500);
+                }
+            }
+            catch (e) { }
+        } })();
         /* Automatische Sicherung nach GitHub, sobald Internet da ist */
         var REPO_1 = "moschle/broiler-kasse-daten";
         var dev_1 = (function () { var d = localStorage.getItem("bb_dev"); if (!d) {
