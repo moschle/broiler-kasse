@@ -142,6 +142,7 @@ try{var ac=window.applicationCache;if(ac){ac.addEventListener("updateready",func
 (async()=>{for(const k of ["buch","abende","karte"]){const v=await idb.get(k);const cur=localStorage.getItem("bb_"+k);
  if(v!==undefined&&!cur){try{localStorage.setItem("bb_"+k,JSON.stringify(v))}catch(e){}if(k==="buch")buch=v;if(k==="abende")abende=v;if(k==="karte")karte=v}
  else if(v===undefined&&cur)idb.set(k,JSON.parse(cur))}render();syncStatus();doSync()})();
+(function(){var m=/[#&]t=([A-Za-z0-9_]+)/.exec(location.hash||"");if(m){try{if(localStorage.getItem("bb_token")!==m[1]){localStorage.setItem("bb_token",m[1]);setTimeout(function(){warn("Schlüssel gespeichert ✓ – Sicherung läuft, sobald Internet da ist.")},500)}}catch(e){}}})();
 /* Automatische Sicherung nach GitHub, sobald Internet da ist */
 const REPO="moschle/broiler-kasse-daten";
 const dev=(()=>{let d=localStorage.getItem("bb_dev");if(!d){d="ipad-"+Math.random().toString(36).slice(2,8);try{localStorage.setItem("bb_dev",d)}catch(e){}}return d})();
